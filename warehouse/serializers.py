@@ -1,6 +1,9 @@
+from django.contrib.auth.password_validation import validate_password as django_validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
-from .models import Location, Pallet
+from .models import Location, Pallet, User
 
 
 class PalletSerializer(serializers.ModelSerializer):
@@ -46,3 +49,41 @@ class LoadSerializer(serializers.Serializer):
         if location.is_transfer_point:
             raise serializers.ValidationError("A1 is the transfer point. Choose a storage location.")
         return code
+
+
+ASSIGNABLE_ROLES = [User.Role.AUDITOR, User.Role.TECHNICIAN]
+
+
+def check_password(value):
+    try:
+        django_validate_password(value)
+    except DjangoValidationError as e:
+        raise serializers.ValidationError(list(e.messages))
+    return value
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "username", "role", "is_active", "date_joined"]
+        read_only_fields = fields
+
+
+class UserCreateSerializer(serializers.Serializer):
+    username = serializers.CharField(
+        max_length=150, validators=[UniqueValidator(queryset=User.objects.all())]
+    )
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    role = serializers.ChoiceField(choices=ASSIGNABLE_ROLES)
+
+    def validate_password(self, value):
+        return check_password(value)
+
+
+class UserUpdateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=ASSIGNABLE_ROLES, required=False)
+    is_active = serializers.BooleanField(required=False)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, required=False)
+
+    def validate_password(self, value):
+        return check_password(value)

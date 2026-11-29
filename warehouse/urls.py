@@ -10,4 +10,7 @@ urlpatterns = [
     path("locations/<str:code>/unload/", views.unload),
     path("pallets/load/", views.load),
     path("shuttle/", views.shuttle),
+    path("dashboard/", views.dashboard),
+    path("users/", views.users),
+    path("users/<int:pk>/", views.user_detail),
 ]
